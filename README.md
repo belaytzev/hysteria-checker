@@ -89,7 +89,7 @@ docker run -d \
 
 ### 🛠️ From Source
 
-Requires Go 1.25+.
+Requires Go 1.26+.
 
 ```sh
 go build -o hysteria-checker .

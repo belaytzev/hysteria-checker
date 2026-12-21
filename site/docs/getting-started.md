@@ -5,7 +5,7 @@
 You need one of the following:
 
 - **Docker** (recommended) — Docker Engine 20.10+ and Docker Compose v2
-- **Go** — Go 1.25 or later (for building from source)
+- **Go** — Go 1.26 or later (for building from source)
 
 You also need at least one Hysteria subscription URL or direct proxy URI (`hysteria://`, `hysteria2://`, or `hy2://`).
 
