@@ -30,9 +30,9 @@ func NewRouter(cfg RouterConfig) *http.ServeMux {
 	}
 	dashboard := NewDashboardHandler(cfg.Checker, refreshSec, cfg.RedactSensitive)
 	if cfg.Protected {
-		mux.Handle("/", middleware.BasicAuth(dashboard, cfg.Username, cfg.Password))
+		mux.Handle("/{$}", middleware.BasicAuth(dashboard, cfg.Username, cfg.Password))
 	} else {
-		mux.Handle("/", dashboard)
+		mux.Handle("/{$}", dashboard)
 	}
 
 	// Health endpoint (always unauthenticated)
@@ -52,13 +52,13 @@ func NewRouter(cfg RouterConfig) *http.ServeMux {
 	apiStatus := http.HandlerFunc(api.Status)
 
 	if cfg.Protected {
-		mux.Handle("/api/v1/proxies/", middleware.BasicAuth(apiProxy, cfg.Username, cfg.Password))
-		mux.Handle("/api/v1/proxies", middleware.BasicAuth(apiProxies, cfg.Username, cfg.Password))
-		mux.Handle("/api/v1/status", middleware.BasicAuth(apiStatus, cfg.Username, cfg.Password))
+		mux.Handle("GET /api/v1/proxies/", middleware.BasicAuth(apiProxy, cfg.Username, cfg.Password))
+		mux.Handle("GET /api/v1/proxies", middleware.BasicAuth(apiProxies, cfg.Username, cfg.Password))
+		mux.Handle("GET /api/v1/status", middleware.BasicAuth(apiStatus, cfg.Username, cfg.Password))
 	} else {
-		mux.Handle("/api/v1/proxies/", apiProxy)
-		mux.Handle("/api/v1/proxies", apiProxies)
-		mux.Handle("/api/v1/status", apiStatus)
+		mux.Handle("GET /api/v1/proxies/", apiProxy)
+		mux.Handle("GET /api/v1/proxies", apiProxies)
+		mux.Handle("GET /api/v1/status", apiStatus)
 	}
 
 	return mux

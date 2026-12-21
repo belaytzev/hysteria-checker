@@ -236,6 +236,31 @@ func TestRouterNoAuth(t *testing.T) {
 	}
 }
 
+func TestRouterMethodsAndPaths(t *testing.T) {
+	mux := NewRouter(RouterConfig{Checker: newTestChecker(nil, nil)})
+
+	tests := []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodPost, "/api/v1/proxies", http.StatusMethodNotAllowed},
+		{http.MethodDelete, "/api/v1/proxies/id1", http.StatusMethodNotAllowed},
+		{http.MethodPut, "/api/v1/status", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/v1/proxies/", http.StatusBadRequest},
+		{http.MethodGet, "/unknown", http.StatusNotFound},
+		{http.MethodHead, "/healthz", http.StatusOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, httptest.NewRequest(tt.method, tt.path, nil))
+			if w.Code != tt.want {
+				t.Errorf("expected %d, got %d", tt.want, w.Code)
+			}
+		})
+	}
+}
+
 func TestEmptyProxies(t *testing.T) {
 	pc := newTestChecker(nil, nil)
 	api := NewAPIHandler(pc, false)

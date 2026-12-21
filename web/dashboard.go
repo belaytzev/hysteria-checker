@@ -53,12 +53,7 @@ func NewDashboardHandler(pc *checker.ProxyChecker, refreshIntervalSec int, publi
 }
 
 // ServeHTTP renders the dashboard HTML page.
-func (h *DashboardHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
-
+func (h *DashboardHandler) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	proxies := h.checker.Proxies()
 	results := h.checker.Results()
 
