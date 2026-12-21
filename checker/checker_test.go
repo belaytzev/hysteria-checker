@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apernet/hysteria/extras/v2/obfs"
 	"github.com/apernet/hysteria/extras/v2/transport/udphop"
 	"github.com/belaytzev/hysteria-checker/models"
 )
@@ -227,12 +226,8 @@ func TestPortHopConnFactory_New_WithObfs(t *testing.T) {
 	if err != nil {
 		t.Skipf("resolving hop addr: %v", err)
 	}
-	obfuscator, err := obfs.NewSalamanderObfuscator([]byte("testpassword"))
-	if err != nil {
-		t.Fatalf("creating obfuscator: %v", err)
-	}
 
-	f := &portHopConnFactory{addr: addr, obfuscator: obfuscator}
+	f := &portHopConnFactory{addr: addr, psk: []byte("testpassword")}
 	conn, err := f.New(nil)
 	if err != nil {
 		t.Fatalf("portHopConnFactory.New returned error: %v", err)
@@ -328,6 +323,22 @@ func TestHysteria2Connector_HopAddressResolutionFailure(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "failed to resolve hop server address") {
 		t.Errorf("expected hop resolution error, got: %v", err)
+	}
+}
+
+func TestHysteria2Connector_ShortObfsPassword(t *testing.T) {
+	for _, server := range []string{"127.0.0.1:443", "127.0.0.1:443,5000-6000"} {
+		t.Run(server, func(t *testing.T) {
+			_, err := (&Hysteria2Connector{}).Connect(models.ProxyConfig{
+				Version:   2,
+				Server:    server,
+				Obfs:      "salamander",
+				ObfsParam: "abc",
+			})
+			if err == nil || !strings.Contains(err.Error(), "failed to create salamander obfuscator") {
+				t.Errorf("expected obfuscator error, got: %v", err)
+			}
+		})
 	}
 }
 
