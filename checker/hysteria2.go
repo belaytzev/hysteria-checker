@@ -2,6 +2,7 @@ package checker
 
 import (
 	"bufio"
+	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -74,7 +75,32 @@ func (h *hysteria2Client) Close() error {
 	return h.c.Close()
 }
 
-func (c *Hysteria2Connector) Connect(cfg models.ProxyConfig) (ProxyClient, error) {
+// Connect runs the handshake in a goroutine because client.NewClient takes no context.
+func (c *Hysteria2Connector) Connect(ctx context.Context, cfg models.ProxyConfig) (ProxyClient, error) {
+	type connectResult struct {
+		client ProxyClient
+		err    error
+	}
+	done := make(chan connectResult, 1)
+	go func() {
+		pc, err := c.connect(cfg)
+		done <- connectResult{pc, err}
+	}()
+
+	select {
+	case r := <-done:
+		return r.client, r.err
+	case <-ctx.Done():
+		go func() {
+			if r := <-done; r.err == nil {
+				_ = r.client.Close()
+			}
+		}()
+		return nil, ctx.Err()
+	}
+}
+
+func (c *Hysteria2Connector) connect(cfg models.ProxyConfig) (ProxyClient, error) {
 	host, portStr, err := net.SplitHostPort(cfg.Server)
 	if err != nil {
 		return nil, fmt.Errorf("invalid server address %q: %w", cfg.Server, err)

@@ -24,6 +24,48 @@ func makeProxy(version int, name, server, auth string) models.ProxyConfig {
 	return p
 }
 
+func TestCheckAll_CancelStopsRunningCheck(t *testing.T) {
+	started := make(chan struct{})
+	closed := make(chan struct{})
+	connector := &mockConnector{
+		connectFunc: func(models.ProxyConfig) (ProxyClient, error) {
+			return &mockProxyClient{
+				tcpFunc: func(string) (net.Conn, error) {
+					close(started)
+					<-closed
+					return nil, net.ErrClosed
+				},
+				closeFunc: func() error {
+					close(closed)
+					return nil
+				},
+			}, nil
+		},
+	}
+	proxies := []models.ProxyConfig{makeProxy(2, "hung", "host:443", "auth")}
+	pc := NewProxyChecker(proxies, nil, connector, "http://example.com", 10*time.Second)
+	previous := CheckResult{Alive: true, Latency: time.Millisecond}
+	pc.SetTestResults(map[string]CheckResult{proxies[0].StableID: previous})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		pc.CheckAll(ctx)
+		close(done)
+	}()
+	<-started
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("CheckAll did not return after cancel")
+	}
+	if got := pc.Results()[proxies[0].StableID]; got != previous {
+		t.Errorf("cancelled check replaced the previous result: %+v", got)
+	}
+}
+
 func TestNewProxyChecker_Defaults(t *testing.T) {
 	pc := NewProxyChecker(nil, nil, nil, "http://example.com", 10*time.Second)
 	if pc.concurrency != 5 {
