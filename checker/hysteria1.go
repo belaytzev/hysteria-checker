@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -63,7 +64,7 @@ type hysteria1Socks5 struct {
 	Listen string `json:"listen"`
 }
 
-func (c *Hysteria1Connector) Connect(cfg models.ProxyConfig) (ProxyClient, error) {
+func (c *Hysteria1Connector) Connect(ctx context.Context, cfg models.ProxyConfig) (ProxyClient, error) {
 	binaryPath := c.BinaryPath
 	if binaryPath == "" {
 		binaryPath = "hysteria"
@@ -137,7 +138,7 @@ func (c *Hysteria1Connector) Connect(cfg models.ProxyConfig) (ProxyClient, error
 	}
 
 	// Wait for the SOCKS5 proxy to become available
-	if err := waitForPort(socksAddr, 10*time.Second); err != nil {
+	if err := waitForPort(ctx, socksAddr, 10*time.Second); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		_ = os.Remove(tmpFile.Name())
@@ -151,16 +152,21 @@ func (c *Hysteria1Connector) Connect(cfg models.ProxyConfig) (ProxyClient, error
 	}, nil
 }
 
-// waitForPort polls until a TCP connection can be made to addr, or timeout expires.
-func waitForPort(addr string, timeout time.Duration) error {
+// waitForPort polls until a TCP connection can be made to addr, timeout expires, or ctx is cancelled.
+func waitForPort(ctx context.Context, addr string, timeout time.Duration) error {
+	dialer := net.Dialer{Timeout: 500 * time.Millisecond}
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
-		conn, err := net.DialTimeout("tcp", addr, 500*time.Millisecond)
+		conn, err := dialer.DialContext(ctx, "tcp", addr)
 		if err == nil {
 			_ = conn.Close()
 			return nil
 		}
-		time.Sleep(200 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
 	}
 	return fmt.Errorf("timeout waiting for %s", addr)
 }

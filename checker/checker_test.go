@@ -1,6 +1,8 @@
 package checker
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -9,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apernet/hysteria/extras/v2/obfs"
 	"github.com/apernet/hysteria/extras/v2/transport/udphop"
 	"github.com/belaytzev/hysteria-checker/models"
 )
@@ -39,7 +40,7 @@ type mockConnector struct {
 	connectFunc func(cfg models.ProxyConfig) (ProxyClient, error)
 }
 
-func (m *mockConnector) Connect(cfg models.ProxyConfig) (ProxyClient, error) {
+func (m *mockConnector) Connect(_ context.Context, cfg models.ProxyConfig) (ProxyClient, error) {
 	if m.connectFunc != nil {
 		return m.connectFunc(cfg)
 	}
@@ -227,12 +228,8 @@ func TestPortHopConnFactory_New_WithObfs(t *testing.T) {
 	if err != nil {
 		t.Skipf("resolving hop addr: %v", err)
 	}
-	obfuscator, err := obfs.NewSalamanderObfuscator([]byte("testpassword"))
-	if err != nil {
-		t.Fatalf("creating obfuscator: %v", err)
-	}
 
-	f := &portHopConnFactory{addr: addr, obfuscator: obfuscator}
+	f := &portHopConnFactory{addr: addr, psk: []byte("testpassword")}
 	conn, err := f.New(nil)
 	if err != nil {
 		t.Fatalf("portHopConnFactory.New returned error: %v", err)
@@ -274,7 +271,7 @@ func TestHysteria2Connector_InvalidServer(t *testing.T) {
 	connector := &Hysteria2Connector{}
 
 	// Missing port should fail at SplitHostPort
-	_, err := connector.Connect(models.ProxyConfig{
+	_, err := connector.Connect(t.Context(), models.ProxyConfig{
 		Version: 2,
 		Server:  "example.com", // no port
 	})
@@ -290,7 +287,7 @@ func TestHysteria2Connector_PortHoppingAddress(t *testing.T) {
 	// of net.ResolveUDPAddr (which would fail immediately with "invalid port").
 	connector := &Hysteria2Connector{}
 
-	_, err := connector.Connect(models.ProxyConfig{
+	_, err := connector.Connect(t.Context(), models.ProxyConfig{
 		Version:  2,
 		Server:   "127.0.0.1:443,5000-6000",
 		Auth:     "testauth",
@@ -319,7 +316,7 @@ func TestHysteria2Connector_HopAddressResolutionFailure(t *testing.T) {
 	// returns the expected "failed to resolve hop server address" error.
 	connector := &Hysteria2Connector{}
 
-	_, err := connector.Connect(models.ProxyConfig{
+	_, err := connector.Connect(t.Context(), models.ProxyConfig{
 		Version: 2,
 		Server:  "127.0.0.1:abc-xyz", // isPlainPort("abc-xyz")==false, udphop resolve will fail
 	})
@@ -328,6 +325,45 @@ func TestHysteria2Connector_HopAddressResolutionFailure(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "failed to resolve hop server address") {
 		t.Errorf("expected hop resolution error, got: %v", err)
+	}
+}
+
+func TestHysteria2Connector_ShortObfsPassword(t *testing.T) {
+	for _, server := range []string{"127.0.0.1:443", "127.0.0.1:443,5000-6000"} {
+		t.Run(server, func(t *testing.T) {
+			_, err := (&Hysteria2Connector{}).Connect(t.Context(), models.ProxyConfig{
+				Version:   2,
+				Server:    server,
+				Obfs:      "salamander",
+				ObfsParam: "abc",
+			})
+			if err == nil || !strings.Contains(err.Error(), "failed to create salamander obfuscator") {
+				t.Errorf("expected obfuscator error, got: %v", err)
+			}
+		})
+	}
+}
+
+func TestHysteria2Connector_CancelStopsConnect(t *testing.T) {
+	silent, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer silent.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+
+	start := time.Now()
+	_, err = (&Hysteria2Connector{}).Connect(ctx, models.ProxyConfig{
+		Version: 2,
+		Server:  silent.LocalAddr().String(),
+	})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("expected context error, got: %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Errorf("Connect returned %s after cancel", elapsed)
 	}
 }
 

@@ -1,6 +1,8 @@
 package checker
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -19,7 +21,7 @@ func TestHysteria1Connector_BinaryNotFound(t *testing.T) {
 		BinaryPath: "/nonexistent/hysteria-v1-binary",
 	}
 
-	_, err := connector.Connect(models.ProxyConfig{
+	_, err := connector.Connect(t.Context(), models.ProxyConfig{
 		Version:  1,
 		Server:   "example.com:443",
 		Auth:     "test",
@@ -87,15 +89,29 @@ func TestWaitForPort_AlreadyListening(t *testing.T) {
 	}
 	defer listener.Close()
 
-	err = waitForPort(listener.Addr().String(), 2*time.Second)
+	err = waitForPort(t.Context(), listener.Addr().String(), 2*time.Second)
 	if err != nil {
 		t.Errorf("waitForPort failed for already-listening port: %v", err)
 	}
 }
 
+func TestWaitForPort_Cancel(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	start := time.Now()
+	err := waitForPort(ctx, "127.0.0.1:1", 10*time.Second)
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("expected context.Canceled, got: %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Errorf("waitForPort returned %s after cancel", elapsed)
+	}
+}
+
 func TestWaitForPort_Timeout(t *testing.T) {
 	// Use a port that's definitely not listening
-	err := waitForPort("127.0.0.1:1", 500*time.Millisecond)
+	err := waitForPort(t.Context(), "127.0.0.1:1", 500*time.Millisecond)
 	if err == nil {
 		t.Fatal("expected timeout error")
 	}

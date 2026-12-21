@@ -2,6 +2,7 @@ package checker
 
 import (
 	"bufio"
+	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -24,35 +25,40 @@ import (
 // Hysteria2Connector implements Connector for Hysteria v2 servers.
 type Hysteria2Connector struct{}
 
-// obfsConnFactory wraps a ConnFactory to apply Salamander obfuscation.
+// obfsConnFactory creates UDP connections with Salamander obfuscation.
 type obfsConnFactory struct {
-	obfuscator obfs.Obfuscator
+	psk []byte
 }
 
-func (f *obfsConnFactory) New(addr net.Addr) (net.PacketConn, error) {
+func (f *obfsConnFactory) New(_ net.Addr) (net.PacketConn, error) {
+	return listenSalamander(f.psk)
+}
+
+func listenSalamander(psk []byte) (net.PacketConn, error) {
 	conn, err := net.ListenUDP("udp", nil)
 	if err != nil {
 		return nil, err
 	}
-	return obfs.WrapPacketConn(conn, f.obfuscator), nil
+	obfsConn, err := obfs.WrapPacketConnSalamander(conn, psk)
+	if err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("failed to create salamander obfuscator: %w", err)
+	}
+	return obfsConn, nil
 }
 
 // portHopConnFactory creates UDP connections for port-hopping servers.
 type portHopConnFactory struct {
-	addr       *udphop.UDPHopAddr
-	obfuscator obfs.Obfuscator
+	addr *udphop.UDPHopAddr
+	psk  []byte
 }
 
 func (f *portHopConnFactory) New(_ net.Addr) (net.PacketConn, error) {
-	return udphop.NewUDPHopPacketConn(f.addr, 0, func() (net.PacketConn, error) {
-		conn, err := net.ListenUDP("udp", nil)
-		if err != nil {
-			return nil, err
+	return udphop.NewUDPHopPacketConn(f.addr, udphop.HopIntervalConfig{}, func() (net.PacketConn, error) {
+		if f.psk != nil {
+			return listenSalamander(f.psk)
 		}
-		if f.obfuscator != nil {
-			return obfs.WrapPacketConn(conn, f.obfuscator), nil
-		}
-		return conn, nil
+		return net.ListenUDP("udp", nil)
 	})
 }
 
@@ -69,7 +75,32 @@ func (h *hysteria2Client) Close() error {
 	return h.c.Close()
 }
 
-func (c *Hysteria2Connector) Connect(cfg models.ProxyConfig) (ProxyClient, error) {
+// Connect runs the handshake in a goroutine because client.NewClient takes no context.
+func (c *Hysteria2Connector) Connect(ctx context.Context, cfg models.ProxyConfig) (ProxyClient, error) {
+	type connectResult struct {
+		client ProxyClient
+		err    error
+	}
+	done := make(chan connectResult, 1)
+	go func() {
+		pc, err := c.connect(cfg)
+		done <- connectResult{pc, err}
+	}()
+
+	select {
+	case r := <-done:
+		return r.client, r.err
+	case <-ctx.Done():
+		go func() {
+			if r := <-done; r.err == nil {
+				_ = r.client.Close()
+			}
+		}()
+		return nil, ctx.Err()
+	}
+}
+
+func (c *Hysteria2Connector) connect(cfg models.ProxyConfig) (ProxyClient, error) {
 	host, portStr, err := net.SplitHostPort(cfg.Server)
 	if err != nil {
 		return nil, fmt.Errorf("invalid server address %q: %w", cfg.Server, err)
@@ -99,6 +130,7 @@ func (c *Hysteria2Connector) Connect(cfg models.ProxyConfig) (ProxyClient, error
 			ServerName:         host,
 			InsecureSkipVerify: cfg.Insecure,
 		},
+		QUICConfig: client.QUICConfig{DisableChromeParrot: true},
 	}
 
 	// Override SNI if explicitly set
@@ -131,12 +163,9 @@ func (c *Hysteria2Connector) Connect(cfg models.ProxyConfig) (ProxyClient, error
 	}
 
 	// Salamander obfuscation
-	var obfuscator obfs.Obfuscator
+	var psk []byte
 	if strings.EqualFold(cfg.Obfs, "salamander") && cfg.ObfsParam != "" {
-		obfuscator, err = obfs.NewSalamanderObfuscator([]byte(cfg.ObfsParam))
-		if err != nil {
-			return nil, fmt.Errorf("failed to create salamander obfuscator: %w", err)
-		}
+		psk = []byte(cfg.ObfsParam)
 	}
 
 	// Select ConnFactory based on hopping and obfuscation
@@ -145,9 +174,9 @@ func (c *Hysteria2Connector) Connect(cfg models.ProxyConfig) (ProxyClient, error
 		if !ok {
 			return nil, fmt.Errorf("internal error: expected *udphop.UDPHopAddr, got %T", serverAddr)
 		}
-		clientCfg.ConnFactory = &portHopConnFactory{addr: hopAddr, obfuscator: obfuscator}
-	} else if obfuscator != nil {
-		clientCfg.ConnFactory = &obfsConnFactory{obfuscator: obfuscator}
+		clientCfg.ConnFactory = &portHopConnFactory{addr: hopAddr, psk: psk}
+	} else if psk != nil {
+		clientCfg.ConnFactory = &obfsConnFactory{psk: psk}
 	}
 
 	hyClient, _, err := client.NewClient(clientCfg)

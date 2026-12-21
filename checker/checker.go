@@ -139,31 +139,31 @@ func (pc *ProxyChecker) CheckAll(ctx context.Context) {
 		if ctx.Err() != nil {
 			break
 		}
-		wg.Add(1)
 		select {
 		case sem <- struct{}{}:
 		case <-ctx.Done():
-			wg.Done()
 			continue
 		}
-		go func(p models.ProxyConfig) {
-			defer wg.Done()
+		wg.Go(func() {
 			defer func() { <-sem }()
 			if ctx.Err() != nil {
 				return
 			}
-			result := pc.checkOne(p)
+			result := pc.checkOne(ctx, proxy)
+			if ctx.Err() != nil {
+				return
+			}
 			pc.mu.Lock()
-			pc.results[p.StableID] = result
+			pc.results[proxy.StableID] = result
 			pc.mu.Unlock()
-		}(proxy)
+		})
 	}
 
 	wg.Wait()
 }
 
-// checkOne performs a health check on a single proxy.
-func (pc *ProxyChecker) checkOne(proxy models.ProxyConfig) CheckResult {
+// checkOne performs a health check on a single proxy. Cancelling ctx stops a running check.
+func (pc *ProxyChecker) checkOne(ctx context.Context, proxy models.ProxyConfig) CheckResult {
 	var connector Connector
 	switch proxy.Version {
 	case 1:
@@ -184,7 +184,7 @@ func (pc *ProxyChecker) checkOne(proxy models.ProxyConfig) CheckResult {
 		}
 	}
 
-	client, err := connector.Connect(proxy)
+	client, err := connector.Connect(ctx, proxy)
 	if err != nil {
 		slog.Warn("failed to connect to proxy", "name", proxy.Name, "server", proxy.Server, "error", err)
 		return CheckResult{
@@ -192,7 +192,9 @@ func (pc *ProxyChecker) checkOne(proxy models.ProxyConfig) CheckResult {
 			Error:     fmt.Sprintf("connect failed: %v", err),
 		}
 	}
-	defer func() { _ = client.Close() }()
+	closeClient := sync.OnceFunc(func() { _ = client.Close() })
+	defer closeClient()
+	defer context.AfterFunc(ctx, closeClient)()
 
 	alive, latency, body, err := CheckViaProxy(client, pc.checkURL, pc.timeout)
 	result := CheckResult{

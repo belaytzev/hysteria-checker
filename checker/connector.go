@@ -1,6 +1,7 @@
 package checker
 
 import (
+	"context"
 	"net"
 	"time"
 
@@ -11,7 +12,8 @@ import (
 type Connector interface {
 	// Connect establishes a connection to the Hysteria server described by cfg.
 	// Returns a ProxyClient that can be used to make TCP connections through the proxy.
-	Connect(cfg models.ProxyConfig) (ProxyClient, error)
+	// Cancelling ctx aborts the connection attempt, not an established client.
+	Connect(ctx context.Context, cfg models.ProxyConfig) (ProxyClient, error)
 }
 
 // ProxyClient abstracts an established Hysteria client connection.
