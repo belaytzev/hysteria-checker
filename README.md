@@ -114,7 +114,7 @@ All options can be set via CLI flags or environment variables.
 | `METRICS_PROTECTED` | `--metrics-protected` | `false` | Enable Basic Auth for metrics/API endpoints |
 | `METRICS_USERNAME` | `--metrics-username` | _(empty)_ | Basic Auth username |
 | `METRICS_PASSWORD` | `--metrics-password` | _(empty)_ | Basic Auth password |
-| `WEB_PUBLIC` | `--web-public` | `false` | Hide sensitive server details on the dashboard, in the API and in metrics (the `address` label becomes `***`) |
+| `WEB_PUBLIC` | `--web-public` | `false` | Hide sensitive server details on the dashboard, in the API and in metrics (the `address` label becomes `***`). Proxy names are not masked. |
 | `LOG_LEVEL` | `--log-level` | `info` | Log level: `debug`, `info`, `warn`, `error` |
 
 ---
