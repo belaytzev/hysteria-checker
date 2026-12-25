@@ -35,15 +35,20 @@ func init() {
 }
 
 // UpdateMetrics updates Prometheus gauges based on check results and proxy configs.
-func UpdateMetrics(results map[string]checker.CheckResult, proxies []models.ProxyConfig) {
+// If redact is true, the address label is masked; the id label keeps series distinct.
+func UpdateMetrics(results map[string]checker.CheckResult, proxies []models.ProxyConfig, redact bool) {
 	// Reset to remove stale metrics for proxies that no longer exist
 	proxyStatus.Reset()
 	proxyLatency.Reset()
 
 	for _, p := range proxies {
+		address := p.Server
+		if redact {
+			address = "***"
+		}
 		labels := prometheus.Labels{
 			"version": fmt.Sprintf("hy%d", p.Version),
-			"address": p.Server,
+			"address": address,
 			"name":    p.Name,
 			"id":      p.StableID,
 		}

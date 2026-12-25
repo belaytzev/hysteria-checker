@@ -31,7 +31,7 @@ func TestUpdateMetrics_AliveProxy(t *testing.T) {
 		"abc123": {Alive: true, Latency: 150 * time.Millisecond, LastCheck: time.Now()},
 	}
 
-	UpdateMetrics(results, proxies)
+	UpdateMetrics(results, proxies, false)
 
 	labels := prometheus.Labels{"version": "hy2", "address": "1.2.3.4:443", "name": "test-proxy", "id": "abc123"}
 
@@ -54,7 +54,7 @@ func TestUpdateMetrics_DownProxy(t *testing.T) {
 		"def456": {Alive: false, Latency: 0, LastCheck: time.Now(), Error: "connection refused"},
 	}
 
-	UpdateMetrics(results, proxies)
+	UpdateMetrics(results, proxies, false)
 
 	labels := prometheus.Labels{"version": "hy2", "address": "5.6.7.8:443", "name": "down-proxy", "id": "def456"}
 
@@ -75,7 +75,7 @@ func TestUpdateMetrics_NoResult(t *testing.T) {
 	}
 	results := map[string]checker.CheckResult{} // no results
 
-	UpdateMetrics(results, proxies)
+	UpdateMetrics(results, proxies, false)
 
 	labels := prometheus.Labels{"version": "hy1", "address": "9.9.9.9:443", "name": "unknown", "id": "ghi789"}
 
@@ -95,7 +95,7 @@ func TestUpdateMetrics_MixedProxies(t *testing.T) {
 		"a2": {Alive: false, Error: "timeout"},
 	}
 
-	UpdateMetrics(results, proxies)
+	UpdateMetrics(results, proxies, false)
 
 	aliveLabels := prometheus.Labels{"version": "hy2", "address": "1.1.1.1:443", "name": "alive", "id": "a1"}
 	deadLabels := prometheus.Labels{"version": "hy1", "address": "2.2.2.2:443", "name": "dead", "id": "a2"}
@@ -111,6 +111,67 @@ func TestUpdateMetrics_MixedProxies(t *testing.T) {
 	}
 	if v := getGaugeValue(proxyLatency, deadLabels); v != 0 {
 		t.Errorf("expected dead proxy latency=0, got %v", v)
+	}
+}
+
+func TestUpdateMetrics_Redact(t *testing.T) {
+	// Same name and version: only the address and the id tell the servers apart.
+	proxies := []models.ProxyConfig{
+		{Version: 2, Name: "node", Server: "one.example.com:443", StableID: "r1"},
+		{Version: 2, Name: "node", Server: "two.example.com:443", StableID: "r2"},
+	}
+	results := map[string]checker.CheckResult{
+		"r1": {Alive: true, Latency: 50 * time.Millisecond},
+	}
+
+	tests := []struct {
+		name   string
+		redact bool
+		want   []string
+		absent []string
+	}{
+		{
+			name:   "public",
+			redact: true,
+			want: []string{
+				`hysteria_proxy_status{address="***",id="r1",name="node",version="hy2"} 1`,
+				`hysteria_proxy_status{address="***",id="r2",name="node",version="hy2"} 0`,
+				`hysteria_proxy_latency_ms{address="***",id="r1",name="node",version="hy2"} 50`,
+				`hysteria_proxy_latency_ms{address="***",id="r2",name="node",version="hy2"} 0`,
+			},
+			absent: []string{"one.example.com", "two.example.com"},
+		},
+		{
+			name:   "private",
+			redact: false,
+			want: []string{
+				`hysteria_proxy_status{address="one.example.com:443",id="r1",name="node",version="hy2"} 1`,
+				`hysteria_proxy_status{address="two.example.com:443",id="r2",name="node",version="hy2"} 0`,
+				`hysteria_proxy_latency_ms{address="one.example.com:443",id="r1",name="node",version="hy2"} 50`,
+				`hysteria_proxy_latency_ms{address="two.example.com:443",id="r2",name="node",version="hy2"} 0`,
+			},
+			absent: []string{`address="***"`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			UpdateMetrics(results, proxies, tt.redact)
+
+			w := httptest.NewRecorder()
+			Handler(false, "", "").ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
+			body := w.Body.String()
+
+			for _, s := range tt.want {
+				if !strings.Contains(body, s) {
+					t.Errorf("expected metrics output to contain %s", s)
+				}
+			}
+			for _, s := range tt.absent {
+				if strings.Contains(body, s) {
+					t.Errorf("expected metrics output not to contain %s", s)
+				}
+			}
+		})
 	}
 }
 

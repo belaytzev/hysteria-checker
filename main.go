@@ -77,7 +77,7 @@ func run(ctx context.Context, args []string) error {
 	// Run initial check
 	slog.Info("running initial proxy check")
 	pc.CheckAll(ctx)
-	metrics.UpdateMetrics(pc.Results(), pc.Proxies())
+	metrics.UpdateMetrics(pc.Results(), pc.Proxies(), cfg.RedactSensitive)
 	slog.Info("initial check complete", "proxies", len(proxies))
 
 	// Set up HTTP server
@@ -148,7 +148,7 @@ func run(ctx context.Context, args []string) error {
 
 			slog.Debug("running scheduled proxy check")
 			pc.CheckAll(ctx)
-			metrics.UpdateMetrics(pc.Results(), pc.Proxies())
+			metrics.UpdateMetrics(pc.Results(), pc.Proxies(), cfg.RedactSensitive)
 			slog.Debug("scheduled check complete")
 		}
 	}

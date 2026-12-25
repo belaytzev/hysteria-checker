@@ -65,7 +65,7 @@ CHECK_TIMEOUT=10s
 |---------|----------|------|---------|-------------|
 | `METRICS_HOST` | `--metrics-host` | string | `0.0.0.0` | Host to bind the metrics/web server. |
 | `METRICS_PORT` | `--metrics-port` | int | `2112` | Port for the metrics/web server (1–65535). |
-| `WEB_PUBLIC` | `--web-public` | bool | `false` | If `true`, redact sensitive details (server addresses, errors) in the dashboard and API responses. Use this when the dashboard is publicly accessible. |
+| `WEB_PUBLIC` | `--web-public` | bool | `false` | If `true`, redact sensitive details (server addresses, errors) in the dashboard, API responses and metrics. Use this when the dashboard is publicly accessible. |
 
 **Example — custom port with public-safe dashboard:**
 
@@ -89,7 +89,7 @@ When `METRICS_PROTECTED` is enabled:
 - **Metrics endpoint** (`/metrics`) requires Basic Auth
 - **Dashboard** (`/`) is also protected
 
-When `WEB_PUBLIC=true`, sensitive information (server addresses, error details) is redacted in both the dashboard and API responses, but authentication is still required if `METRICS_PROTECTED=true`.
+When `WEB_PUBLIC=true`, sensitive information (server addresses, error details) is redacted in the dashboard, API responses and metrics, but authentication is still required if `METRICS_PROTECTED=true`.
 
 **Example — protected setup with redacted data:**
 

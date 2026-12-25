@@ -14,7 +14,7 @@ Hysteria Checker exposes Prometheus-compatible metrics at the `/metrics` endpoin
 | Label | Description | Example |
 |-------|-------------|---------|
 | `version` | Hysteria protocol version | `hy1`, `hy2` |
-| `address` | Server address (host:port) | `example.com:443` |
+| `address` | Server address (host:port); `***` when `WEB_PUBLIC=true`, use `name` or `id` to tell proxies apart | `example.com:443` |
 | `name` | Proxy display name from the subscription | `US-Server-1` |
 | `id` | Stable unique identifier for the proxy | `a1b2c3d4` |
 
