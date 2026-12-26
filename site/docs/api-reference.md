@@ -23,7 +23,7 @@ API endpoints use HTTP Basic Authentication when `METRICS_PROTECTED=true`.
 | Metrics (`/metrics`) | Public | Basic Auth required |
 | Health check (`/healthz`) | Public | Public |
 
-When `WEB_PUBLIC=true`, sensitive information (server addresses, error details) is redacted in both the dashboard and API responses, but authentication is still required when `METRICS_PROTECTED=true`.
+When `WEB_PUBLIC=true`, sensitive information (server addresses, error details) is redacted in the dashboard, API responses and metrics, but authentication is still required when `METRICS_PROTECTED=true`.
 
 When authentication is required, include credentials in your request:
 

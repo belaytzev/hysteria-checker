@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -35,6 +37,7 @@ func TestRunStartupSequence(t *testing.T) {
 			"--metrics-port", fmt.Sprintf("%d", port),
 			"--check-interval", "1h",
 			"--check-timeout", "1s",
+			"--web-public",
 		})
 	}()
 
@@ -77,6 +80,16 @@ func TestRunStartupSequence(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected metrics status 200, got %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("reading metrics body failed: %v", err)
+	}
+	if !strings.Contains(string(body), `hysteria_proxy_status{address="***"`) {
+		t.Error("expected masked address in metrics in public mode")
+	}
+	if strings.Contains(string(body), "127.0.0.1:44556") {
+		t.Error("expected server address to be hidden in metrics in public mode")
 	}
 
 	// Verify dashboard
