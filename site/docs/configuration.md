@@ -149,15 +149,12 @@ LOG_LEVEL=info
 ```bash
 SUBSCRIPTION_URL=https://provider.example.com/sub/abc123
 CHECK_INTERVAL=60s
-METRICS_PROTECTED=true
-METRICS_USERNAME=prometheus
-METRICS_PASSWORD=scrape-password
 WEB_PUBLIC=true
 METRICS_PORT=8080
 LOG_LEVEL=warn
 ```
 
-The dashboard is publicly visible with sensitive details redacted. API and metrics endpoints are protected for Prometheus scraping.
+The dashboard, API and metrics are publicly visible with sensitive details redacted. Proxy names are not masked. To require a login for all three, set `METRICS_PROTECTED=true` with a username and password.
 
 ### CLI flags equivalent
 

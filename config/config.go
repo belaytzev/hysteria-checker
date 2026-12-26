@@ -19,7 +19,7 @@ type Config struct {
 	MetricsProtected bool        `kong:"name='metrics-protected',env='METRICS_PROTECTED',default='false',help='Enable Basic Auth for metrics.'"`
 	MetricsUsername  string       `kong:"name='metrics-username',env='METRICS_USERNAME',help='Basic Auth username for metrics.'"`
 	MetricsPassword  string       `kong:"name='metrics-password',env='METRICS_PASSWORD',help='Basic Auth password for metrics.'"`
-	RedactSensitive bool          `kong:"name='web-public',env='WEB_PUBLIC',default='false',help='If true, redact sensitive details (server addresses, errors) in the dashboard, API responses and metrics.'"`
+	RedactSensitive bool          `kong:"name='web-public',env='WEB_PUBLIC',default='false',help='If true, redact sensitive details (server addresses, errors) in the dashboard, API responses and metrics. Proxy names are not masked.'"`
 	LogLevel        string        `kong:"name='log-level',env='LOG_LEVEL',default='info',enum='debug,info,warn,error',help='Log level.'"`
 }
 

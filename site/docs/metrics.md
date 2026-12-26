@@ -110,7 +110,7 @@ count by (version) (hysteria_proxy_status == 0)
 **Latency Heatmap** (Time series panel):
 
 - Query: `hysteria_proxy_latency_ms > 0`
-- Legend: `{{ "{{name}}" }}` to display proxy names
+- Legend: `{{name}} ({{id}})` to display proxy names and tell repeated names apart
 - Set unit to **milliseconds**
 
 **Availability Over Time** (Gauge panel):
