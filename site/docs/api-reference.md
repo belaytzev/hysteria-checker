@@ -110,7 +110,7 @@ curl http://localhost:2112/api/v1/proxies
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | string | Stable unique identifier for the proxy |
+| `id` | string | Stable unique identifier for the proxy. A new `ID_SECRET` changes it, see [Proxy id secret](configuration.md#proxy-id-secret) |
 | `name` | string | Display name from the subscription |
 | `server` | string | Server address and port (`"***"` when `WEB_PUBLIC=true`) |
 | `version` | string | Hysteria protocol version (`"hy1"` or `"hy2"`) |

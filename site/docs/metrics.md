@@ -16,7 +16,7 @@ Hysteria Checker exposes Prometheus-compatible metrics at the `/metrics` endpoin
 | `version` | Hysteria protocol version | `hy1`, `hy2` |
 | `address` | Server address (host:port); `***` when `WEB_PUBLIC=true`, use `id` to tell proxies apart | `example.com:443` |
 | `name` | Proxy display name from the subscription; may be empty or repeated, never masked | `US-Server-1` |
-| `id` | Stable unique identifier for the proxy | `a1b2c3d4` |
+| `id` | Stable unique identifier for the proxy; a new `ID_SECRET` changes it and starts new series, see [Proxy id secret](configuration.md#proxy-id-secret) | `a1b2c3d4` |
 
 !!! note
     Metrics are reset and re-populated on each check cycle. Proxies removed from the subscription will no longer appear in metrics after the next check.

@@ -65,7 +65,8 @@ CHECK_TIMEOUT=10s
 |---------|----------|------|---------|-------------|
 | `METRICS_HOST` | `--metrics-host` | string | `0.0.0.0` | Host to bind the metrics/web server. |
 | `METRICS_PORT` | `--metrics-port` | int | `2112` | Port for the metrics/web server (1–65535). |
-| `WEB_PUBLIC` | `--web-public` | bool | `false` | If `true`, redact sensitive details (server addresses, errors) in the dashboard, API responses and metrics. Proxy names are shown as they are in the subscription, so keep addresses out of them. Use this when the dashboard is publicly accessible. |
+| `WEB_PUBLIC` | `--web-public` | bool | `false` | If `true`, redact sensitive details (server addresses, errors) in the dashboard, API responses and metrics. Proxy names are shown as they are in the subscription, so keep addresses out of them. Use this when the dashboard is publicly accessible, and set `ID_SECRET` too. |
+| `ID_SECRET` | `--id-secret` | string | *(empty)* | Secret key for the proxy `id` in the API and metrics. See [Proxy id secret](#proxy-id-secret). |
 
 **Example — custom port with public-safe dashboard:**
 
@@ -73,7 +74,24 @@ CHECK_TIMEOUT=10s
 METRICS_HOST=0.0.0.0
 METRICS_PORT=8080
 WEB_PUBLIC=true
+ID_SECRET=your-long-random-secret
 ```
+
+### Proxy id secret
+
+The proxy `id` is a hash of the server address, auth, version, SNI, obfuscation and protocol fields. `WEB_PUBLIC=true` does not hide it.
+
+- **Without `ID_SECRET`**, the `id` is a plain SHA-256 hash. If the other fields are empty or known, a brute force over addresses can find the server. With `WEB_PUBLIC=true`, the application logs a warning at startup.
+- **With `ID_SECRET`**, the `id` is an HMAC-SHA256 of the same fields. The same secret gives the same `id` after a restart.
+
+Use a long random value, because a short secret can be found by brute force too:
+
+```bash
+openssl rand -hex 32
+```
+
+!!! warning
+    A new secret changes every `id`. This also applies when you set the secret for the first time or remove it. Prometheus starts new series for all proxies, and API links and alert rules that use an old `id` stop working. Prometheus keeps the old `id` values in its history.
 
 ## Authentication
 
@@ -98,6 +116,7 @@ METRICS_PROTECTED=true
 METRICS_USERNAME=admin
 METRICS_PASSWORD=your-secure-password
 WEB_PUBLIC=true
+ID_SECRET=your-long-random-secret
 ```
 
 **Example — fully protected (private deployment):**
@@ -150,6 +169,7 @@ LOG_LEVEL=info
 SUBSCRIPTION_URL=https://provider.example.com/sub/abc123
 CHECK_INTERVAL=60s
 WEB_PUBLIC=true
+ID_SECRET=your-long-random-secret
 METRICS_PORT=8080
 LOG_LEVEL=warn
 ```
@@ -171,5 +191,6 @@ All environment variables have corresponding CLI flags:
   --metrics-username admin \
   --metrics-password secret \
   --web-public \
+  --id-secret your-long-random-secret \
   --log-level info
 ```

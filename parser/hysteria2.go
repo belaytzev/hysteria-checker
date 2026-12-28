@@ -85,7 +85,7 @@ func ParseHysteria2(rawURI string) (*models.ProxyConfig, error) {
 		cfg.DownMbps = n
 	}
 
-	cfg.GenerateStableID()
+	cfg.GenerateStableID("")
 	return cfg, nil
 }
 
