@@ -89,7 +89,8 @@ func looksLikeLinks(s string) bool {
 }
 
 // FetchAll fetches multiple subscription URLs, aggregates results, and deduplicates by StableID.
-func FetchAll(urls []string, timeout time.Duration) ([]models.ProxyConfig, error) {
+// StableID is keyed with idSecret; an empty idSecret keeps the ID set by the parser.
+func FetchAll(urls []string, timeout time.Duration, idSecret string) ([]models.ProxyConfig, error) {
 	seen := make(map[string]struct{})
 	var result []models.ProxyConfig
 	var errs []string
@@ -106,6 +107,7 @@ func FetchAll(urls []string, timeout time.Duration) ([]models.ProxyConfig, error
 		}
 
 		for _, cfg := range configs {
+			cfg.GenerateStableID(idSecret)
 			if _, exists := seen[cfg.StableID]; !exists {
 				seen[cfg.StableID] = struct{}{}
 				result = append(result, cfg)

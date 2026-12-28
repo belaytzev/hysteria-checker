@@ -14,6 +14,7 @@ import (
 	"github.com/belaytzev/hysteria-checker/checker"
 	"github.com/belaytzev/hysteria-checker/config"
 	"github.com/belaytzev/hysteria-checker/metrics"
+	"github.com/belaytzev/hysteria-checker/models"
 	"github.com/belaytzev/hysteria-checker/subscription"
 	"github.com/belaytzev/hysteria-checker/web"
 )
@@ -44,8 +45,16 @@ func run(ctx context.Context, args []string) error {
 		"subscriptions", len(cfg.SubscriptionURL),
 	)
 
+	if cfg.RedactSensitive && cfg.IDSecret == "" {
+		slog.Warn("WEB_PUBLIC is enabled without ID_SECRET: a brute force over addresses can find a server from its proxy id")
+	}
+
+	fetchProxies := func() ([]models.ProxyConfig, error) {
+		return subscription.FetchAll(cfg.SubscriptionURL, cfg.CheckTimeout, cfg.IDSecret)
+	}
+
 	// Fetch subscriptions and parse proxy configs
-	proxies, err := subscription.FetchAll(cfg.SubscriptionURL, cfg.CheckTimeout)
+	proxies, err := fetchProxies()
 	if err != nil {
 		slog.Warn("failed to fetch subscriptions", "error", err)
 	}
@@ -139,7 +148,7 @@ func run(ctx context.Context, args []string) error {
 		case <-ticker.C:
 			// Refresh subscriptions first, then run checks
 			slog.Debug("refreshing subscriptions")
-			newProxies, err := subscription.FetchAll(cfg.SubscriptionURL, cfg.CheckTimeout)
+			newProxies, err := fetchProxies()
 			if err != nil {
 				slog.Warn("subscription refresh had errors", "error", err)
 			}

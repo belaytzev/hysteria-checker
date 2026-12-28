@@ -81,9 +81,9 @@ Defines `ProxyConfig`, the core data structure that represents a parsed proxy se
 | `Auth` | Authentication credential |
 | `SNI` | TLS Server Name Indication |
 | `Obfs` / `ObfsParam` | Obfuscation type and password |
-| `StableID` | Deterministic SHA256 hash for deduplication and metric labels |
+| `StableID` | Deterministic hash for deduplication and metric labels: HMAC-SHA256 with `ID_SECRET`, plain SHA256 without it |
 
-The `StableID` is computed from a combination of server address, auth, version, SNI, obfuscation, and protocol fields. It serves as the primary key for tracking proxy identity across subscription refreshes.
+The `StableID` is computed from a combination of server address, auth, version, SNI, obfuscation, and protocol fields. It serves as the primary key for tracking proxy identity across subscription refreshes. A new `ID_SECRET` changes every `StableID`, see [Proxy id secret](configuration.md#proxy-id-secret).
 
 ### parser — URI Parsing
 
@@ -101,7 +101,7 @@ Handles fetching proxy lists from remote URLs:
 
 - Detects direct links (`hysteria://`, `hysteria2://`, `hy2://`) and parses them immediately
 - For subscription URLs, fetches HTTP content, attempts base64 decoding (multiple encoding variants), then parses the result
-- `FetchAll()` aggregates proxies from all configured URLs and deduplicates by `StableID`
+- `FetchAll()` aggregates proxies from all configured URLs, computes the `StableID` with `ID_SECRET` if it is set, and deduplicates by `StableID`
 - Partial failures are logged but don't block operation — if one subscription fails, others still load
 
 ### checker — Health Checking

@@ -20,7 +20,7 @@ func makeProxy(version int, name, server, auth string) models.ProxyConfig {
 		Server:  server,
 		Auth:    auth,
 	}
-	p.GenerateStableID()
+	p.GenerateStableID("")
 	return p
 }
 

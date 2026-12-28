@@ -62,6 +62,7 @@ services:
       # - METRICS_HOST=0.0.0.0                      # default: 0.0.0.0
       # - METRICS_PORT=2112                          # default: 2112
       # - WEB_PUBLIC=false                           # default: false
+      # - ID_SECRET=                                 # recommended if WEB_PUBLIC=true
       # ── Authentication ────────────────────────────────────
       # - METRICS_PROTECTED=false                    # default: false
       # - METRICS_USERNAME=                          # required if METRICS_PROTECTED=true
@@ -114,7 +115,8 @@ All options can be set via CLI flags or environment variables.
 | `METRICS_PROTECTED` | `--metrics-protected` | `false` | Enable Basic Auth for metrics/API endpoints |
 | `METRICS_USERNAME` | `--metrics-username` | _(empty)_ | Basic Auth username |
 | `METRICS_PASSWORD` | `--metrics-password` | _(empty)_ | Basic Auth password |
-| `WEB_PUBLIC` | `--web-public` | `false` | Hide sensitive server details on the dashboard, in the API and in metrics (the `address` label becomes `***`). Proxy names are not masked. |
+| `WEB_PUBLIC` | `--web-public` | `false` | Hide sensitive server details on the dashboard, in the API and in metrics (the `address` label becomes `***`). Proxy names are not masked. Set `ID_SECRET` too. |
+| `ID_SECRET` | `--id-secret` | _(empty)_ | Secret key for the proxy `id` (HMAC-SHA256). Without it, a brute force over addresses can find a server from its `id`. Use a long random value, e.g. from `openssl rand -hex 32`. A new secret changes every `id`: metrics start new series and API links by `id` stop working. |
 | `LOG_LEVEL` | `--log-level` | `info` | Log level: `debug`, `info`, `warn`, `error` |
 
 ---

@@ -35,6 +35,9 @@ func TestParseDefaults(t *testing.T) {
 	if cfg.RedactSensitive {
 		t.Error("RedactSensitive should default to false")
 	}
+	if cfg.IDSecret != "" {
+		t.Error("IDSecret should default to empty")
+	}
 	if cfg.LogLevel != "info" {
 		t.Errorf("LogLevel = %q, want %q", cfg.LogLevel, "info")
 	}
@@ -56,6 +59,7 @@ func TestParseCLIFlags(t *testing.T) {
 		"--metrics-username", "admin",
 		"--metrics-password", "secret",
 		"--web-public",
+		"--id-secret", "id-key",
 		"--log-level", "debug",
 	}
 
@@ -96,6 +100,9 @@ func TestParseCLIFlags(t *testing.T) {
 	}
 	if !cfg.RedactSensitive {
 		t.Error("RedactSensitive should be true")
+	}
+	if cfg.IDSecret != "id-key" {
+		t.Errorf("IDSecret = %q, want %q", cfg.IDSecret, "id-key")
 	}
 	if cfg.LogLevel != "debug" {
 		t.Errorf("LogLevel = %q, want %q", cfg.LogLevel, "debug")

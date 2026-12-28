@@ -137,12 +137,20 @@ func TestFetchAll_Deduplication(t *testing.T) {
 	}))
 	defer srv2.Close()
 
-	configs, err := FetchAll([]string{srv1.URL, srv2.URL}, testTimeout)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(configs) != 1 {
-		t.Fatalf("expected 1 config after dedup, got %d", len(configs))
+	ids := make(map[string]string)
+	for _, secret := range []string{"", "secret-a", "secret-b"} {
+		configs, err := FetchAll([]string{srv1.URL, srv2.URL}, testTimeout, secret)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(configs) != 1 {
+			t.Fatalf("expected 1 config after dedup, got %d", len(configs))
+		}
+		id := configs[0].StableID
+		if other, exists := ids[id]; exists {
+			t.Errorf("secrets %q and %q give the same ID %q", other, secret, id)
+		}
+		ids[id] = secret
 	}
 }
 
@@ -152,7 +160,7 @@ func TestFetchAll_MixedDirectAndSubscription(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	configs, err := FetchAll([]string{hy2Link1, srv.URL}, testTimeout)
+	configs, err := FetchAll([]string{hy2Link1, srv.URL}, testTimeout, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -162,14 +170,14 @@ func TestFetchAll_MixedDirectAndSubscription(t *testing.T) {
 }
 
 func TestFetchAll_AllFail(t *testing.T) {
-	_, err := FetchAll([]string{"http://localhost:1/nonexistent"}, testTimeout)
+	_, err := FetchAll([]string{"http://localhost:1/nonexistent"}, testTimeout, "")
 	if err == nil {
 		t.Fatal("expected error when all URLs fail")
 	}
 }
 
 func TestFetchAll_EmptyURLs(t *testing.T) {
-	configs, err := FetchAll([]string{"", "  "}, testTimeout)
+	configs, err := FetchAll([]string{"", "  "}, testTimeout, "secret")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -185,7 +193,7 @@ func TestFetchAll_PartialFailure(t *testing.T) {
 	defer srv.Close()
 
 	// One good URL, one bad URL - should return configs AND an error
-	configs, err := FetchAll([]string{srv.URL, "http://localhost:1/nonexistent"}, testTimeout)
+	configs, err := FetchAll([]string{srv.URL, "http://localhost:1/nonexistent"}, testTimeout, "")
 	if err == nil {
 		t.Fatal("expected error for partial failure")
 	}

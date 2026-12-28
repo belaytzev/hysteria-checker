@@ -1,6 +1,7 @@
 package models
 
 import (
+	"crypto/hmac"
 	"crypto/sha256"
 	"fmt"
 )
@@ -23,11 +24,14 @@ type ProxyConfig struct {
 	StableID  string // deterministic hash for metrics labels
 }
 
-// GenerateStableID computes a deterministic SHA256 hash from key proxy fields
+// GenerateStableID computes a deterministic hash from key proxy fields
 // (Server, Auth, Version, SNI, Obfs, ObfsParam, Protocol)
 // for use as a stable metric label and deduplication key.
 // Two configs that differ in any of these fields are considered distinct proxies.
-func (p *ProxyConfig) GenerateStableID() {
+// The hash is HMAC-SHA256 keyed with secret, or plain SHA256 if secret is empty.
+// Without a secret, a brute force over addresses can find Server from the ID
+// when the other fields are empty or known.
+func (p *ProxyConfig) GenerateStableID(secret string) {
 	// Use length-prefixed fields to avoid delimiter collisions when field values
 	// contain the separator character.
 	fields := []string{p.Server, p.Auth, fmt.Sprintf("%d", p.Version), p.SNI, p.Obfs, p.ObfsParam, p.Protocol}
@@ -35,6 +39,10 @@ func (p *ProxyConfig) GenerateStableID() {
 	for _, f := range fields {
 		data += fmt.Sprintf("%d:%s,", len(f), f)
 	}
-	hash := sha256.Sum256([]byte(data))
-	p.StableID = fmt.Sprintf("%x", hash[:8])
+	h := sha256.New()
+	if secret != "" {
+		h = hmac.New(sha256.New, []byte(secret))
+	}
+	h.Write([]byte(data))
+	p.StableID = fmt.Sprintf("%x", h.Sum(nil)[:8])
 }
