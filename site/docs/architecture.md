@@ -131,7 +131,7 @@ Publishes two Prometheus gauge metrics:
 - `hysteria_proxy_status` — `1` if alive, `0` if down
 - `hysteria_proxy_latency_ms` — Round-trip latency in milliseconds (`0` if down)
 
-Both carry labels for `version`, `address`, `name`, and `id`. Metrics are reset and republished after each check cycle to remove stale entries for proxies that have been removed from subscriptions. See [Metrics](metrics.md) for PromQL examples and alerting rules.
+Both carry labels for `version`, `address`, `name`, and `id`. When `WEB_PUBLIC=true`, `address` is `***`. Metrics are reset and republished after each check cycle to remove stale entries for proxies that have been removed from subscriptions. See [Metrics](metrics.md) for PromQL examples and alerting rules.
 
 ### web — HTTP Server
 
@@ -178,7 +178,7 @@ sequenceDiagram
     Main->>Checker: CheckAll(ctx)
     Checker->>Checker: Connect + check each proxy
     Checker-->>Main: results ready
-    Main->>Metrics: UpdateMetrics(results, proxies)
+    Main->>Metrics: UpdateMetrics(results, proxies, redact)
 
     Note over Web: Serves continuously
     Web-->>Web: Dashboard reads checker.Results()
